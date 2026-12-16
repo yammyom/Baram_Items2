@@ -1,5 +1,5 @@
 substitutions:
-  _REGION: asia-northeast1
+  _REGION: us-central1
   _AR_REPO: baram-jobs
   _JOB_NAME: baram-item-pipeline
 
