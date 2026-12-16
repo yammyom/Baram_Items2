@@ -5,6 +5,13 @@ const pLimit = require('p-limit');
 const { createClient } = require('@supabase/supabase-js');
 const { cleanupOldMonths } = require('./cleanup');
 
+const REQUIRED_ENVS = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'NEXON_API_KEY'];
+const missingEnvs = REQUIRED_ENVS.filter(k => !process.env[k]);
+if (missingEnvs.length > 0) {
+  console.error(`❌ 필수 환경 변수 누락: ${missingEnvs.join(', ')}`);
+  process.exit(1);
+}
+
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 const NEXON_API_KEY = process.env.NEXON_API_KEY;
 
@@ -31,8 +38,8 @@ const PART_MAP = {
   '캐시 방패/보조무기': 22, '캐시방패/보조무기': 22
 };
 
-const date = new Date();
-const CURRENT_STATE_TABLE = `character_state_${date.getFullYear()}_${String(date.getMonth() + 1).padStart(2, '0')}`;
+const kstDate = new Date(Date.now() + 9 * 60 * 60 * 1000);
+const CURRENT_STATE_TABLE = `character_state_${kstDate.getUTCFullYear()}_${String(kstDate.getUTCMonth() + 1).padStart(2, '0')}`;
 
 const limit = pLimit(100);
 const webLimit = pLimit(25);
@@ -307,4 +314,7 @@ async function runPipeline() {
   console.log('\n>>> 파이프라인 완료', new Date().getTime() - start, 'ms');
 }
 
-runPipeline().catch(console.error);
+runPipeline().catch(err => {
+  console.error('❌ 파이프라인 비정상 종료:', err);
+  process.exit(1);
+});

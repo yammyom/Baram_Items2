@@ -2,6 +2,7 @@ const { createClient } = require('@supabase/supabase-js');
 const axios = require('axios');
 const FormData = require('form-data');
 const fs = require('fs');
+const os = require('os');
 const zlib = require('zlib');
 const path = require('path');
 require('dotenv').config();
@@ -15,10 +16,11 @@ async function cleanupOldMonths() {
     return;
   }
 
-  const date = new Date();
-  date.setMonth(date.getMonth() - 3);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const date = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() - 3);
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
   const targetTable = `character_state_${year}_${month}`;
 
   console.log(`[*] 정리 대상 테이블 확인 중: ${targetTable}`);
@@ -41,16 +43,30 @@ async function cleanupOldMonths() {
   let partIndex = 1;
   let currentPartRowCount = 0;
   let csvStream = null;
+  let currentFileStream = null;
   let currentGzipPath = null;
   const generatedFiles = [];
 
+  async function closeCurrentPartFile() {
+    if (!csvStream || !currentFileStream) return;
+    const finished = new Promise((resolve, reject) => {
+      currentFileStream.once('finish', resolve);
+      currentFileStream.once('error', reject);
+      csvStream.once('error', reject);
+    });
+    csvStream.end();
+    await finished;
+    csvStream = null;
+    currentFileStream = null;
+  }
+
   function startNewPartFile() {
-    if (csvStream) csvStream.end();
-    currentGzipPath = path.join(__dirname, `${targetTable}_part${partIndex}.csv.gz`);
+    currentGzipPath = path.join(os.tmpdir(), `${targetTable}_part${partIndex}.csv.gz`);
     const gzip = zlib.createGzip();
     const fileStream = fs.createWriteStream(currentGzipPath);
     gzip.pipe(fileStream);
     csvStream = gzip;
+    currentFileStream = fileStream;
     generatedFiles.push(currentGzipPath);
     currentPartRowCount = 0;
     partIndex++;
@@ -90,6 +106,7 @@ async function cleanupOldMonths() {
 
       if (currentPartRowCount >= PART_ROWS_LIMIT) {
         headerWritten = false;
+        await closeCurrentPartFile();
         startNewPartFile();
       }
 
@@ -98,9 +115,7 @@ async function cleanupOldMonths() {
       if (rows.length < PAGE_SIZE) break;
     }
 
-    if (csvStream) {
-      await new Promise(resolve => csvStream.end(resolve));
-    }
+    await closeCurrentPartFile();
     console.log(`\n[*] 추출 완료! 총 ${generatedFiles.length}개 압축 파일 생성됨.`);
 
     for (const filePath of generatedFiles) {

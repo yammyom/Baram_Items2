@@ -2,7 +2,13 @@
   "name": "baram-item-search-pipeline",
   "version": "1.0.0",
   "description": "Data pipeline for Baram item search",
-  "main": "pipeline/crawler.js",
+  "main": "pipeline/index.js",
+  "scripts": {
+    "start": "node pipeline/index.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",
     "axios": "^1.19.0",
