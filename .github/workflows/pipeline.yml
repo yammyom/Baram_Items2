@@ -1,9 +1,7 @@
 name: Baram Item Search Pipeline
 
 on:
-  schedule:
-    - cron: '0 10 * * *' # 매일 한국 시간 19시 (UTC 10시) — 하루 1회
-  workflow_dispatch: # 수동 실행 가능
+  workflow_dispatch:
 
 jobs:
   run-pipeline:
